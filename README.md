@@ -1,0 +1,68 @@
+# mistral-php-middleman
+
+A minimal PHP middleman between a browser-side JavaScript app and a Mistral
+managed agent. The Mistral API key lives only in a gitignored `config.php` on
+the server; the browser sends plain requests to `proxy.php`, which injects the
+key and forwards everything (method, query, body, streaming) to
+`https://api.mistral.ai`.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `config.example.php` | Template for the server-side config (committed) |
+| `config.php` | Real config with the API key (**gitignored, never commit**) |
+| `proxy.php` | Generic pass-through proxy with a path whitelist |
+| `stream.php` | Compatibility wrapper: `stream.php?session=<execution_id>&last=<n>` |
+| `client.js` | Browser client: SSE streaming, conversation id tracking, localStorage |
+
+## Setup
+
+1. On the server, next to `proxy.php`:
+   ```sh
+   cp config.example.php config.php
+   # edit config.php and set mistral_api_key (and allowed_origin)
+   ```
+2. Upload `proxy.php`, `stream.php`, `config.php` to your PHP host, and
+   `client.js` to your JS app.
+3. In `config.php`, set `allowed_origin` to your JS app's origin instead of
+   `'*'` before going to production.
+
+## How the browser talks to the agent
+
+```html
+<script src="client.js"></script>
+<script>
+  const agentId = 'ag-...'; // your managed agent id
+  let conversationId = null;
+
+  const { fullText, conversationId: id } = await Middleman.chat({
+    agentId,
+    conversationId,              // pass the id from the previous turn to continue
+    messages: [{ role: 'user', content: 'Hello!' }],
+    onChunk: (delta) => console.log(delta) // streamed as it arrives
+  });
+  conversationId = id;           // keep this for the next message
+  console.log(fullText);         // complete text, also stored in localStorage
+</script>
+```
+
+Resuming a workflow execution stream works like the old `stream.php`:
+
+```js
+await Middleman.resumeExecution(executionId, lastEventId, onChunk);
+// or directly: fetch('stream.php?session=' + executionId + '&last=' + lastEventId)
+```
+
+Stored conversations can be read back with
+`Middleman.getConversation(id)` and `Middleman.listConversationIds()`.
+
+## Security notes
+
+- `config.php` is gitignored; only `config.example.php` is committed.
+- `proxy.php` only ever calls the `base_url` host from the config and only
+  forwards paths under `allowed_prefixes` (`/v1/agents/`,
+  `/v1/conversations/`, `/v1/workflows/` by default).
+- The client's `Authorization` header is never forwarded; the key is injected
+  server-side.
+- Put the proxy behind HTTPS and restrict `allowed_origin` in production.

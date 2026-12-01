@@ -1,0 +1,7 @@
+# The real API key lives here and must never be committed
+config.php
+
+# Local noise
+*.log
+.idea/
+.vscode/
