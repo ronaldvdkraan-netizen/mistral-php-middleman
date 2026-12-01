@@ -67,8 +67,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $endpoint === '/v2/agents/sessions'
     if (!is_array($decoded)) {
         $decoded = [];
     }
-    if (!empty($config['agent_name'])) {
-        $decoded['agent_name'] = $config['agent_name'];
+    $agentName = $config['agent_name'] ?? $config['agent_id'] ?? null;
+    if (!empty($agentName)) {
+        $decoded['agent_name'] = $agentName;
     }
     if (!isset($decoded['session_protocol'])) {
         $decoded['session_protocol'] = 'session_v1';

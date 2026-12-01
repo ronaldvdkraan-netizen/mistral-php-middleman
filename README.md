@@ -54,6 +54,11 @@ key and forwards everything (method, query, body, streaming) to
   stale. Fix `config.php`, not the client code.
 - 401/403 from upstream: the `mistral_api_key` in `config.php` is missing,
   revoked, or its role cannot access the agent.
+- `... has no default agent definition` from upstream: `agent_name` reached
+  the server empty — the config key must be `'agent_name' => 'animation-agent'`
+  (an old `'agent_id'` key still works as a fallback), and the deployed
+  `proxy.php` must be the version that injects it into the POST body. Redeploy
+  the files from this repo and check `config.php`.
 - 400 `endpoint not allowed` from the proxy itself: the browser used a path
   outside `allowed_prefixes` (`/v2/agents/`).
 
