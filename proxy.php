@@ -3,8 +3,9 @@
 // from config.php and forwards the request to the Mistral API.
 //
 // Usage from the browser:
-//   proxy.php?endpoint=/v2/agents/default/sessions           (POST body forwarded as-is)
-//   proxy.php?endpoint=/v2/agents/default/sessions/<id>/events&after=<cursor>  (SSE)
+//   proxy.php?endpoint=/v2/agents/sessions                    (POST; proxy injects agent_name)
+//   proxy.php?endpoint=/v2/agents/sessions/<id>/commands      (POST a message)
+//   proxy.php?endpoint=/v2/agents/sessions/<id>/events&cursor=<cursor>  (SSE stream)
 declare(strict_types=1);
 
 $configFile = __DIR__ . '/config.php';
@@ -30,7 +31,7 @@ if ($endpoint === '/') {
     header('Content-Type: application/json');
     echo json_encode([
         'service' => 'mistral-php-middleman',
-        'usage' => 'GET/POST proxy.php?endpoint=/v2/agents/default/sessions  (or clean path /v2/agents/default/sessions)',
+        'usage' => 'GET/POST proxy.php?endpoint=/v2/agents/sessions  (or clean path /v2/agents/sessions)',
         'note' => 'API key and agent id are configured server-side in config.php',
     ]);
     exit;
@@ -52,14 +53,22 @@ if (!$allowed) {
     exit;
 }
 
-// Substitute the configured agent id/name into /v2/agents/<segment>/... paths,
-// so the real agent handle only exists in config.php.
-if (!empty($config['agent_id'])) {
-    $endpoint = preg_replace(
-        '#^/v2/agents/[^/]+#',
-        '/v2/agents/' . rawurlencode($config['agent_id']),
-        $endpoint
-    );
+// The agent handle is not in the URL: for session creation the proxy injects
+// the configured agent name into the JSON body, so it only exists in config.php.
+$body = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $endpoint === '/v2/agents/sessions') {
+    $body = file_get_contents('php://input');
+    $decoded = json_decode($body ?: '', true);
+    if (!is_array($decoded)) {
+        $decoded = [];
+    }
+    if (!empty($config['agent_name'])) {
+        $decoded['agent_name'] = $config['agent_name'];
+    }
+    if (!isset($decoded['session_protocol'])) {
+        $decoded['session_protocol'] = 'session_v1';
+    }
+    $body = json_encode($decoded);
 }
 
 $query = $_GET;
@@ -100,7 +109,7 @@ if ($wantsStream) {
     $options[CURLOPT_RETURNTRANSFER] = true;
 }
 if (in_array($_SERVER['REQUEST_METHOD'], ['POST', 'PUT', 'PATCH'], true)) {
-    $options[CURLOPT_POSTFIELDS] = file_get_contents('php://input');
+    $options[CURLOPT_POSTFIELDS] = $body !== null ? $body : file_get_contents('php://input');
 }
 
 $ch = curl_init($url);

@@ -1,60 +1,68 @@
 # Integrating from a plain-JS browser app
 
 Everything below goes through the PHP middleman (`proxy.php`). The browser
-never sees the API key or the real agent id; the agent id lives in
-`config.php` and the proxy rewrites the `default` placeholder in
-`/v2/agents/default/...` to it.
+never sees the API key or the agent name; the proxy injects `agent_name` from
+`config.php` into session-creation requests.
+
+The managed-agent v2 API (control plane `https://api.mistral.ai/v2/agents`)
+has these routes:
+
+| Route | Purpose |
+|---|---|
+| `POST /v2/agents/sessions` | create a session; body names the agent |
+| `POST /v2/agents/sessions/{id}/commands` | send a message (starts a turn) |
+| `GET /v2/agents/sessions/{id}/events?cursor=<cursor>` | live event stream (SSE) |
+| `GET /v2/agents/sessions/{id}/events/history` | paged stored events |
 
 ## 1. What to send to start
 
-Two calls: create a **session**, then start a **turn** with your message.
-
 ```js
-// 1. Start a session (with .htaccess the clean path also works:
-//    fetch('/v2/agents/default/sessions', ...))
-let res = await fetch('proxy.php?endpoint=/v2/agents/default/sessions', {
+// 1. Start a session. The proxy adds agent_name + session_protocol server-side.
+let res = await fetch('proxy.php?endpoint=/v2/agents/sessions', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({})
+  body: '{}'
 });
-let session = await res.json();
-let sessionId = session.id;          // <-- keep this, it is the conversation id
+let data = await res.json();
+let sessionId = data.agent_session.id;   // <-- keep this, it is the conversation id
 
-// 2. Send the first message as a turn
+// 2. Send the first message as a command (starts a turn)
 res = await fetch(
-  'proxy.php?endpoint=/v2/agents/default/sessions/' + encodeURIComponent(sessionId) + '/turns',
+  'proxy.php?endpoint=/v2/agents/sessions/' + encodeURIComponent(sessionId) + '/commands',
   {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input: [{ type: 'text', text: 'Hello!' }] })
+    body: JSON.stringify({
+      type: 'message',
+      command_id: crypto.randomUUID(),
+      message: { role: 'user', parts: [{ type: 'text', text: 'Hello!' }] }
+    })
   }
 );
-let turn = await res.json();         // { id: <turn_id>, ... }
 ```
 
-(With `client.js` loaded, this is just `const id = await Middleman.startSession()`
-and `await Middleman.sendMessage({ sessionId: id, text: 'Hello!' })`.)
+(With `client.js` loaded: `const id = await Middleman.startSession()` and
+`await Middleman.sendMessage({ sessionId: id, text: 'Hello!' })`.)
 
 ## 2. How to get the id to continue the conversation
 
-- The **session id** (`session.id` from step 1) identifies the whole
+- The **session id** (`data.agent_session.id` from step 1) identifies the whole
   conversation. Store it (e.g. `localStorage`) and reuse it for every next
-  message — each `POST .../sessions/<sessionId>/turns` continues the same
-  history server-side.
+  `POST .../sessions/<sessionId>/commands`; history continues server-side.
 - While following the event stream, every SSE event has an `id:` line. Keep
-  the **last event id** as your cursor; pass it as `?after=<cursor>` (or
-  `Last-Event-ID` on reconnect) to resume the stream without repeats or gaps.
+  the **last event id** as your cursor; pass it as `?cursor=<id>` to resume
+  the stream without repeats or gaps.
 
 ```js
 let res = await fetch(
-  'proxy.php?endpoint=/v2/agents/default/sessions/' + sessionId + '/events&after=' + cursor,
+  'proxy.php?endpoint=/v2/agents/sessions/' + sessionId + '/events&cursor=' + encodeURIComponent(cursor),
   { headers: { 'Accept': 'text/event-stream' } }
 );
 ```
 
 ## 3. How to show reasoning and the final message
 
-Read the session event stream (SSE) and switch on the event `type`:
+Read the event stream (SSE) and switch on the event `type`:
 
 | Event type | Meaning | UI action |
 |---|---|---|
@@ -66,15 +74,15 @@ Read the session event stream (SSE) and switch on the event `type`:
 Plain-JS reading of the stream:
 
 ```js
-async function followEvents(sessionId, after, onChunk, onReasoning, onFinal) {
+async function followEvents(sessionId, cursor, onChunk, onReasoning, onFinal) {
   const res = await fetch(
-    'proxy.php?endpoint=/v2/agents/default/sessions/' + sessionId + '/events' +
-    (after ? '&after=' + encodeURIComponent(after) : ''),
+    'proxy.php?endpoint=/v2/agents/sessions/' + sessionId + '/events' +
+    (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
     { headers: { 'Accept': 'text/event-stream' } }
   );
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '', cursor = after || null;
+  let buffer = '', lastId = cursor || null;
 
   while (true) {
     const { value, done } = await reader.read();
@@ -88,7 +96,7 @@ async function followEvents(sessionId, after, onChunk, onReasoning, onFinal) {
         if (line.startsWith('id:')) id = line.slice(3).trim();
         else if (line.startsWith('data:')) data += line.slice(5).trim();
       }
-      if (id) cursor = id;
+      if (id) lastId = id;
       if (!data || data === '[DONE]') continue;
       const ev = JSON.parse(data);
       const type = ev.type || (ev.payload && ev.payload.type);
@@ -99,12 +107,11 @@ async function followEvents(sessionId, after, onChunk, onReasoning, onFinal) {
         if ((e.type || '').includes('reasoning') || e.type === 'thinking') onReasoning(e.text);
         else if (e.role === 'assistant') onFinal(e.text);
       } else if (type === 'turn_ended') {
-        // store everything: session id, cursor, final answer
-        return cursor;
+        return lastId; // store everything: session id, cursor, final answer
       }
     }
   }
-  return cursor;
+  return lastId;
 }
 ```
 
@@ -123,10 +130,10 @@ localStorage.setItem('middleman:session:' + sessionId, JSON.stringify({
 
 ## Notes
 
-- The exact `/v2/agents/...` route shapes follow the Agents SDK session model
-  (sessions → turns → events). If the console or SDK shows a different path or
-  field name, only the `endpoint` string in the fetch calls changes — the
-  middleman forwards any path under `/v2/agents/` (see `allowed_prefixes`).
-- All calls must carry `Accept: text/event-stream` when you want the stream;
-  the proxy then forwards chunks immediately instead of buffering.
+- Route shapes verified against the Agents SDK 1.1.x sessions client
+  (`POST /v2/agents/sessions`, `/sessions/{id}/commands`,
+  `/sessions/{id}/events`). The middleman forwards any path under
+  `/v2/agents/` (see `allowed_prefixes`).
+- All event-stream calls must carry `Accept: text/event-stream`; the proxy
+  then forwards chunks immediately instead of buffering.
 - Set `allowed_origin` in `config.php` to your app's origin in production.
