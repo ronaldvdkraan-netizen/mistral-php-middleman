@@ -43,12 +43,14 @@ if (!$allowed) {
     exit;
 }
 
-// Substitute the configured agent id into /v1/agents/<segment>/... paths,
-// so the real agent id only exists in config.php.
+// Substitute the configured agent id into /v1/agents/<segment>/... and
+// /v2/agents/<segment>/... paths, so the real agent id only exists in config.php.
 if (!empty($config['agent_id'])) {
-    $endpoint = preg_replace(
-        '#^/v1/agents/[^/]+#',
-        '/v1/agents/' . rawurlencode($config['agent_id']),
+    $endpoint = preg_replace_callback(
+        '#^/(v\d+)/agents/[^/]+#',
+        function ($m) use ($config) {
+            return '/' . $m[1] . '/agents/' . rawurlencode($config['agent_id']);
+        },
         $endpoint
     );
 }

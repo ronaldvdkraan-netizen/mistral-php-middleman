@@ -21,5 +21,6 @@ return [
         '/v1/agents/',
         '/v1/conversations/',
         '/v1/workflows/',
+        '/v2/agents/',
     ],
 ];

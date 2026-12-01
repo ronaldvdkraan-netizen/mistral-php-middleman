@@ -60,6 +60,14 @@ await Middleman.resumeExecution(executionId, lastEventId, onChunk);
 Stored conversations can be read back with
 `Middleman.getConversation(id)` and `Middleman.listConversationIds()`.
 
+For the SDK-managed agent (`ag-...` id), the flow is session-based: start a
+session, send turns, follow the event stream. See
+[docs/js-integration.md](docs/js-integration.md) for plain-JS instructions
+(what to send to start, how to keep the session id to continue, how to show
+reasoning vs. the final message). The client exposes this as
+`Middleman.startSession()`, `Middleman.sendMessage()` and
+`Middleman.watchSession()`.
+
 ## Security notes
 
 - `config.php` is gitignored; only `config.example.php` is committed.
