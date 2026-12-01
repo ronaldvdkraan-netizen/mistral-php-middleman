@@ -46,7 +46,9 @@ key and forwards everything (method, query, body, streaming) to
 - Upstream answers `404 {"detail":"Not Found"}` on `/v2/agents/...`: the
   proxy reached the wrong host (`base_url` points at the middleman's own
   server instead of `https://api.mistral.ai`), or `agent_id` is not a valid
-  agent id/name in that workspace. Fix `config.php`, not the client code.
+  agent handle in that workspace. Prefer the agent **name** (e.g.
+  `'your-agent-name'`): it is the stable handle, while an `ag-...` id changes
+  on every redeploy and can go stale. Fix `config.php`, not the client code.
 - 401/403 from upstream: the `mistral_api_key` in `config.php` is missing,
   revoked, or its role cannot access the agent.
 - 400 `endpoint not allowed` from the proxy itself: the browser used a path
