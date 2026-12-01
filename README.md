@@ -29,7 +29,9 @@ key and forwards everything (method, query, body, streaming) to
    and the clean path `/v2/agents/sessions`. Visiting `/` returns a
    small JSON info/health response.
 3. In `config.php`, set `allowed_origin` to your JS app's origin instead of
-   `'*'` before going to production.
+   `'*'` before going to production. If another layer (web server, framework)
+   already sends `Access-Control-Allow-Origin`, set `'allowed_origin' => null`
+   so the proxy emits no CORS headers and the header is not duplicated.
 4. Which upstream to forward to: `base_url` must be the service that
    implements the `/v2/agents/...` sessions API. For Mistral cloud managed
    agents that is `https://api.mistral.ai` — the control plane is
