@@ -68,7 +68,7 @@ in the curl command, the proxy adds it)
 ```sh
 curl https://<middleman-host>[path]/                              # info JSON
 curl -X POST https://<middleman-host>[path]/v2/agents/sessions \
-     -H 'Content-Type: application/json' -d '{}'                 # -> {"agent_session": {"id": ...}}
+     -H 'Content-Type: application/json' -d '{}'                 # -> {"agent_session": {"agent_session_id": ...}}
 ```
 
 `[path]` is the directory you uploaded the files to (empty if at the web
