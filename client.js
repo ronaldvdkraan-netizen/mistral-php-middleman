@@ -8,6 +8,16 @@
   var STORAGE_PREFIX = 'middleman:conversation:';
   var STORAGE_INDEX = 'middleman:index';
 
+  // Where the PHP middleman lives. Defaults to 'proxy.php' on the same
+  // origin; override with Middleman.configure({ proxyBase: 'https://...' }).
+  var proxyBase = 'proxy.php';
+
+  function configure(options) {
+    if (options && typeof options.proxyBase === 'string') {
+      proxyBase = options.proxyBase.replace(/\/+$/, '') + '/proxy.php';
+    }
+  }
+
   function proxyUrl(endpoint, params) {
     var query = { endpoint: endpoint };
     if (params) {
@@ -23,7 +33,7 @@
         parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(query[key]));
       }
     }
-    return 'proxy.php?' + parts.join('&');
+    return proxyBase + '?' + parts.join('&');
   }
 
   function extractDelta(payload) {
@@ -165,6 +175,7 @@
   }
 
   global.Middleman = {
+    configure: configure,
     proxyUrl: proxyUrl,
     chat: chat,
     resumeExecution: resumeExecution,

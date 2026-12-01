@@ -33,6 +33,10 @@ key and forwards everything (method, query, body, streaming) to
 ```html
 <script src="client.js"></script>
 <script>
+  // Point the client at the PHP middleman. Only needed if it is not served
+  // from the same origin as this page (the default is './proxy.php').
+  Middleman.configure({ proxyBase: 'https://middleman.example.com' });
+
   const agentId = 'ag-...'; // your managed agent id
   let conversationId = null;
 
