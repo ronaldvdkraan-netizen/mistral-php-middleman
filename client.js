@@ -157,7 +157,8 @@
       throw new Error('Middleman returned HTTP ' + response.status + ': ' + (await response.text()));
     }
     var data = await response.json();
-    var sessionId = (data.agent_session && data.agent_session.id) || data.id || data.session_id;
+    var sessionId = (data.agent_session && (data.agent_session.agent_session_id || data.agent_session.id))
+      || data.agent_session_id || data.id || data.session_id;
     storeSession(sessionId, {});
     return sessionId;
   }
