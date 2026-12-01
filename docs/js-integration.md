@@ -10,7 +10,8 @@ never sees the API key or the real agent id; the agent id lives in
 Two calls: create a **session**, then start a **turn** with your message.
 
 ```js
-// 1. Start a session
+// 1. Start a session (with .htaccess the clean path also works:
+//    fetch('/v2/agents/default/sessions', ...))
 let res = await fetch('proxy.php?endpoint=/v2/agents/default/sessions', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },

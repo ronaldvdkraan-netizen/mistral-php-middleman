@@ -13,6 +13,7 @@ key and forwards everything (method, query, body, streaming) to
 | `config.example.php` | Template for the server-side config (committed) |
 | `config.php` | Real config with the API key (**gitignored, never commit**) |
 | `proxy.php` | Generic pass-through proxy with a path whitelist |
+| `.htaccess` | Root `/` serves an info/health response; clean paths like `/v2/agents/...` route into `proxy.php` (needs Apache with `mod_rewrite` and `AllowOverride`) |
 | `stream.php` | Compatibility wrapper: `stream.php?session=<execution_id>&last=<n>` |
 | `client.js` | Browser client: SSE streaming, conversation id tracking, localStorage |
 
@@ -23,8 +24,11 @@ key and forwards everything (method, query, body, streaming) to
    cp config.example.php config.php
    # edit config.php and set mistral_api_key, agent_id (and allowed_origin)
    ```
-2. Upload `proxy.php`, `stream.php`, `config.php` to your PHP host, and
-   `client.js` to your JS app.
+2. Upload `proxy.php`, `stream.php`, `config.php`, `.htaccess` to your PHP
+   host (Apache with `mod_rewrite` enabled), and `client.js` to your JS app.
+   With the `.htaccess`, both URL styles work: `proxy.php?endpoint=/v2/agents/default/sessions`
+   and the clean path `/v2/agents/default/sessions`. Visiting `/` returns a
+   small JSON info/health response.
 3. In `config.php`, set `allowed_origin` to your JS app's origin instead of
    `'*'` before going to production.
 
@@ -80,3 +84,5 @@ reasoning vs. the final message). The client exposes this as
 - The client's `Authorization` header is never forwarded; the key is injected
   server-side.
 - Put the proxy behind HTTPS and restrict `allowed_origin` in production.
+- `.htaccess` requires Apache with `AllowOverride` enabled; on nginx, translate
+  the two rewrite rules to `location` blocks.
