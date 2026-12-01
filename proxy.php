@@ -26,6 +26,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 $endpoint = '/' . ltrim((string)($_GET['endpoint'] ?? ''), '/');
+if ($endpoint === '/') {
+    header('Content-Type: application/json');
+    echo json_encode([
+        'service' => 'mistral-php-middleman',
+        'usage' => 'GET/POST proxy.php?endpoint=/v2/agents/default/sessions  (or clean path /v2/agents/default/sessions)',
+        'note' => 'API key and agent id are configured server-side in config.php',
+    ]);
+    exit;
+}
 $allowed = str_contains($endpoint, '..') === false;
 if ($allowed) {
     $allowed = false;
