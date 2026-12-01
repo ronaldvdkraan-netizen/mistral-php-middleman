@@ -17,10 +17,15 @@ if (!is_file($configFile)) {
 }
 $config = require $configFile;
 
-header('Access-Control-Allow-Origin: ' . ($config['allowed_origin'] ?? '*'));
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Accept');
-header('Access-Control-Allow-Expose-Headers: Content-Type');
+// CORS headers are only emitted when allowed_origin is set. Set it to null
+// (or omit the key) when another layer (web server, app framework) already
+// sends Access-Control-Allow-Origin, to avoid a duplicate header.
+if (!empty($config['allowed_origin'])) {
+    header('Access-Control-Allow-Origin: ' . $config['allowed_origin']);
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Accept');
+    header('Access-Control-Allow-Expose-Headers: Content-Type');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
