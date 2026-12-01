@@ -17,11 +17,13 @@ has these routes:
 ## 1. What to send to start
 
 ```js
-// 1. Start a session. The proxy adds agent_name + session_protocol server-side.
+// 1. Start a session. The proxy adds agent_name + session_protocol server-side;
+//    idempotency_key is required by the API — send your own stable UUID if you
+//    retry this call (the proxy fills in a random one when absent).
 let res = await fetch('proxy.php?endpoint=/v2/agents/sessions', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: '{}'
+  body: JSON.stringify({ idempotency_key: crypto.randomUUID() })
 });
 let data = await res.json();
 let sessionId = data.agent_session.id;   // <-- keep this, it is the conversation id
@@ -62,18 +64,34 @@ let res = await fetch(
 
 ## 3. How to show reasoning and the final message
 
-Read the event stream (SSE) and switch on the event `type`:
+Read the event stream (SSE). Each `data:` frame is
+`{"sequence": "...", "event": {"id": ..., "turn_id": ..., "payload": {"type": ..., ...}}}`.
+Switch on `payload.type` (verified against the Agents SDK session-v1 wire format):
 
-| Event type | Meaning | UI action |
+| Payload type | Meaning | UI action |
 |---|---|---|
-| `text_delta` | the model wrote more of the reply (`payload.text`) | append to the answer bubble live (`onChunk`) |
-| `entry_completed` with a **reasoning/thinking** entry | the model's reasoning, final text in `entry.text` | show in a collapsible "thinking" block (`onReasoning`) |
-| `entry_completed` with `entry.role === 'assistant'` | the final, complete reply (`entry.text`) | replace the streamed text with this (`onFinal`) |
-| `turn_ended` | the turn is done; `payload` holds the final record | store the full answer + cursor |
+| `history_entry_added` | a message entry started; first text in its content blocks | append (`onChunk`); `payload.channel === "thinking"` → reasoning (`onReasoning`) |
+| `history_entry_patched` | more text appended to a message being written (`patches`, JSON-patch `add` ops on `.../text`) | append the added text (`onChunk` / `onReasoning`) |
+| `history_entry_completed` | an entry is final; full text in its content blocks | assistant + channel `message` → final reply (`onFinal`); channel `thinking` → reasoning done |
+| `turn_terminated` | the turn ended; `payload` holds the final turn record | store the full answer + cursor |
+
+A message entry looks like `{"type": "message", "payload": {"role": "assistant", "channel": "thinking" \| "message", "content": [{"type": "text", "text": "..."}]}}` — `channel: "thinking"` is the reasoning, `channel: "message"` (or absent) with `role: "assistant"` is the answer.
 
 Plain-JS reading of the stream:
 
 ```js
+function entryText(e) {
+  const c = (e.payload && e.payload.content) || e.content || [];
+  return Array.isArray(c) ? c.filter(b => b.type === 'text').map(b => b.text).join('') : '';
+}
+function patchedText(patches) {
+  return (patches || []).map(p =>
+    p.op === 'add' && typeof p.value === 'string' ? p.value
+    : p.op === 'add' && p.value && p.value.type === 'text' ? p.value.text : '').join('');
+}
+function entryChannel(e) { return (e.payload && e.payload.channel) || null; }
+function entryRole(e) { return (e.payload && e.payload.role) || e.role || null; }
+
 async function followEvents(sessionId, cursor, onChunk, onReasoning, onFinal) {
   const res = await fetch(
     'proxy.php?endpoint=/v2/agents/sessions/' + sessionId + '/events' +
@@ -98,15 +116,21 @@ async function followEvents(sessionId, cursor, onChunk, onReasoning, onFinal) {
       }
       if (id) lastId = id;
       if (!data || data === '[DONE]') continue;
-      const ev = JSON.parse(data);
-      const type = ev.type || (ev.payload && ev.payload.type);
+      const frame = JSON.parse(data);
+      const ev = frame.event || frame;
       const p = ev.payload || ev;
-      if (type === 'text_delta') onChunk(p.text);
-      else if (type === 'entry_completed') {
-        const e = p.entry || p;
-        if ((e.type || '').includes('reasoning') || e.type === 'thinking') onReasoning(e.text);
-        else if (e.role === 'assistant') onFinal(e.text);
-      } else if (type === 'turn_ended') {
+      const type = p.type || '';
+      if (type === 'history_entry_added' || type === 'history_entry_patched') {
+        const entry = p.entry || {};
+        const text = entryText(entry) || patchedText(p.patches);
+        if (text) (entryChannel(entry) === 'thinking' ? onReasoning : onChunk)(text);
+      } else if (type === 'history_entry_completed') {
+        const e = p.entry || {};
+        const text = entryText(e);
+        if (entryRole(e) === 'assistant') {
+          if (entryChannel(e) === 'thinking') onReasoning(text); else onFinal(text);
+        }
+      } else if (type === 'turn_terminated') {
         return lastId; // store everything: session id, cursor, final answer
       }
     }
