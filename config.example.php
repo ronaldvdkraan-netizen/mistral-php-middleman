@@ -5,11 +5,17 @@ return [
     // Mistral API key (https://console.mistral.ai/api-keys)
     'mistral_api_key' => 'YOUR_MISTRAL_API_KEY',
 
-    // Your managed agent id. The proxy rewrites any /v1/agents/<segment>/...
-    // path to this id, so the browser never needs to know it.
+    // Your managed agent id (ag-...) or its name (e.g. 'your-agent-name').
+    // The proxy rewrites the <segment> in any /v1/agents/<segment>/... or
+    // /v2/agents/<segment>/... path to this value, so the browser only ever
+    // uses the 'default' placeholder.
     'agent_id' => 'ag-...',
 
     // Upstream API base; the proxy only ever calls this host.
+    // Default Mistral API. For a custom managed-agent control plane, use its
+    // root without the /v2 suffix, e.g. 'https://your-middleman-host.example'
+    // (endpoints below are /v2/agents/..., so the full URL becomes
+    // https://your-middleman-host.example/v2/agents/...).
     'base_url' => 'https://api.mistral.ai',
 
     // Origin allowed by CORS. Set this to your JS app's origin in production,
