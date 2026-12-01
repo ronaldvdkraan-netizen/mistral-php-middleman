@@ -3,6 +3,6 @@ RewriteEngine On
 # Root serves the proxy's info/health response
 RewriteRule ^$ proxy.php [L]
 
-# Clean API paths: /v1/... and /v2/... are forwarded to the proxy as the
-# endpoint (query string is preserved with QSA, e.g. ?after=<cursor>)
-RewriteRule ^(v[0-9]+/.+)$ proxy.php?endpoint=/$1 [QSA,L]
+# Clean API paths: /v2/... is forwarded to the proxy as the endpoint
+# (query string is preserved with QSA, e.g. ?after=<cursor>)
+RewriteRule ^(v2/.+)$ proxy.php?endpoint=/$1 [QSA,L]
