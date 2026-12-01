@@ -85,10 +85,21 @@
     }
   }
 
+  function uuid() {
+    if (global.crypto && typeof global.crypto.randomUUID === 'function') {
+      return global.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+
   // Start a session with the managed agent. Returns the session id,
   // which is the id you keep to continue the conversation.
+  // The proxy injects agent_name from config.php into the POST body.
   async function startSession(options) {
-    var response = await fetch(proxyUrl('/v2/agents/default/sessions'), {
+    var response = await fetch(proxyUrl('/v2/agents/sessions'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify((options && options.body) || {})
@@ -97,7 +108,7 @@
       throw new Error('Middleman returned HTTP ' + response.status + ': ' + (await response.text()));
     }
     var data = await response.json();
-    var sessionId = data.id || data.session_id;
+    var sessionId = (data.agent_session && data.agent_session.id) || data.id || data.session_id;
     storeSession(sessionId, {});
     return sessionId;
   }
@@ -108,8 +119,8 @@
   async function watchSession(sessionId, after, handlers) {
     handlers = handlers || {};
     var params = {};
-    if (after) params.after = after;
-    var response = await fetch(proxyUrl('/v2/agents/default/sessions/' + encodeURIComponent(sessionId) + '/events', params), {
+    if (after) params.cursor = after;
+    var response = await fetch(proxyUrl('/v2/agents/sessions/' + encodeURIComponent(sessionId) + '/events', params), {
       method: 'GET',
       headers: { 'Accept': 'text/event-stream' }
     });
@@ -155,10 +166,14 @@
   // Returns { sessionId, turnId, answer, reasoning, cursor }.
   async function sendMessage(options) {
     var sessionId = options.sessionId;
-    var turnResponse = await fetch(proxyUrl('/v2/agents/default/sessions/' + encodeURIComponent(sessionId) + '/turns'), {
+    var turnResponse = await fetch(proxyUrl('/v2/agents/sessions/' + encodeURIComponent(sessionId) + '/commands'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ input: [{ type: 'text', text: options.text }] })
+      body: JSON.stringify({
+        type: 'message',
+        command_id: uuid(),
+        message: { role: 'user', parts: [{ type: 'text', text: options.text }] }
+      })
     });
     if (!turnResponse.ok) {
       throw new Error('Middleman returned HTTP ' + turnResponse.status + ': ' + (await turnResponse.text()));

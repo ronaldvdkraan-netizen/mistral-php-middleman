@@ -5,10 +5,11 @@ return [
     // Mistral API key (https://console.mistral.ai/api-keys)
     'mistral_api_key' => 'YOUR_MISTRAL_API_KEY',
 
-    // Your managed agent id (ag-...) or its name (e.g. 'your-agent-name').
-    // The proxy rewrites the <segment> in any /v2/agents/<segment>/... path
-    // to this value, so the browser only ever uses the 'default' placeholder.
-    'agent_id' => 'ag-...',
+    // Your managed agent's NAME (the stable handle, e.g. 'my-agent'). The
+    // proxy injects this as agent_name into POST /v2/agents/sessions bodies,
+    // so the browser never needs to know it. (ag-... ids change on every
+    // redeploy; the name does not.)
+    'agent_name' => 'your-agent-name',
 
     // Upstream API base; the proxy only ever calls this host. This must be
     // the service that actually implements /v2/agents/... — for Mistral

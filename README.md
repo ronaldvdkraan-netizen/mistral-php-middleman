@@ -21,22 +21,23 @@ key and forwards everything (method, query, body, streaming) to
 1. On the server, next to `proxy.php`:
    ```sh
    cp config.example.php config.php
-   # edit config.php and set mistral_api_key, agent_id (and allowed_origin)
+   # edit config.php and set mistral_api_key, agent_name (and allowed_origin)
    ```
 2. Upload `proxy.php`, `config.php`, `.htaccess` to your PHP
    host (Apache with `mod_rewrite` enabled), and `client.js` to your JS app.
-   With the `.htaccess`, both URL styles work: `proxy.php?endpoint=/v2/agents/default/sessions`
-   and the clean path `/v2/agents/default/sessions`. Visiting `/` returns a
+   With the `.htaccess`, both URL styles work: `proxy.php?endpoint=/v2/agents/sessions`
+   and the clean path `/v2/agents/sessions`. Visiting `/` returns a
    small JSON info/health response.
 3. In `config.php`, set `allowed_origin` to your JS app's origin instead of
    `'*'` before going to production.
 4. Which upstream to forward to: `base_url` must be the service that
    implements the `/v2/agents/...` sessions API. For Mistral cloud managed
    agents that is `https://api.mistral.ai` — the control plane is
-   `https://api.mistral.ai/v2/agents/...`. Set `'agent_id' => 'ag-...'` (or
-   the agent name, e.g. `'your-agent-name'`). The browser calls
-   `/v2/agents/default/sessions`; the proxy forwards to
-   `https://api.mistral.ai/v2/agents/<agent_id>/sessions`.
+   `https://api.mistral.ai/v2/agents/...`. Set `'agent_name' => 'your-agent-name'`
+   (the name is the stable handle; `ag-...` ids change on every redeploy).
+   The browser calls `/v2/agents/sessions`; the proxy forwards to
+   `https://api.mistral.ai/v2/agents/sessions` and injects `agent_name`
+   into the POST body.
    **Do not** set `base_url` to the host where the middleman itself runs
    (your own app server): that host only exposes the middleman routes, so
    `/v2/agents/...` 404s there.
@@ -45,10 +46,10 @@ key and forwards everything (method, query, body, streaming) to
 
 - Upstream answers `404 {"detail":"Not Found"}` on `/v2/agents/...`: the
   proxy reached the wrong host (`base_url` points at the middleman's own
-  server instead of `https://api.mistral.ai`), or `agent_id` is not a valid
-  agent handle in that workspace. Prefer the agent **name** (e.g.
-  `'your-agent-name'`): it is the stable handle, while an `ag-...` id changes
-  on every redeploy and can go stale. Fix `config.php`, not the client code.
+  server instead of `https://api.mistral.ai`), or `agent_name` is not a
+  live agent name in that workspace. Prefer the agent **name**: it is the
+  stable handle, while an `ag-...` id changes on every redeploy and can go
+  stale. Fix `config.php`, not the client code.
 - 401/403 from upstream: the `mistral_api_key` in `config.php` is missing,
   revoked, or its role cannot access the agent.
 - 400 `endpoint not allowed` from the proxy itself: the browser used a path
@@ -59,8 +60,8 @@ in the curl command, the proxy adds it)
 
 ```sh
 curl https://<middleman-host>[path]/                              # info JSON
-curl -X POST https://<middleman-host>[path]/v2/agents/default/sessions \
-     -H 'Content-Type: application/json' -d '{}'                 # -> session id
+curl -X POST https://<middleman-host>[path]/v2/agents/sessions \
+     -H 'Content-Type: application/json' -d '{}'                 # -> {"agent_session": {"id": ...}}
 ```
 
 `[path]` is the directory you uploaded the files to (empty if at the web
@@ -106,9 +107,9 @@ to continue, how to show reasoning vs. the final message).
 ## Security notes
 
 - `config.php` is gitignored; only `config.example.php` is committed.
-- The agent id/name is also server-side: the browser calls
-  `/v2/agents/default/...` and `proxy.php` rewrites `default` to the
-  `agent_id` from `config.php`.
+- The agent name is also server-side: the browser calls
+  `/v2/agents/sessions` and `proxy.php` injects `agent_name` from
+  `config.php` into the POST body.
 - `proxy.php` only ever calls the `base_url` host from the config and only
   forwards paths under `allowed_prefixes` (`/v2/agents/` by default).
 - The client's `Authorization` header is never forwarded; the key is injected
