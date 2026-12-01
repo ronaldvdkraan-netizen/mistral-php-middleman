@@ -99,10 +99,12 @@
   // which is the id you keep to continue the conversation.
   // The proxy injects agent_name from config.php into the POST body.
   async function startSession(options) {
+    var body = (options && options.body) || {};
+    if (!body.idempotency_key) body.idempotency_key = uuid();
     var response = await fetch(proxyUrl('/v2/agents/sessions'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify((options && options.body) || {})
+      body: JSON.stringify(body)
     });
     if (!response.ok) {
       throw new Error('Middleman returned HTTP ' + response.status + ': ' + (await response.text()));

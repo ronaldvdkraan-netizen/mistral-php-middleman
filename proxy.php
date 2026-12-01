@@ -73,6 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $endpoint === '/v2/agents/sessions'
     if (!isset($decoded['session_protocol'])) {
         $decoded['session_protocol'] = 'session_v1';
     }
+    if (!isset($decoded['idempotency_key'])) {
+        // Default for one-shot callers (e.g. curl). Clients that retry should
+        // send their own stable key so a retry returns the same session.
+        $decoded['idempotency_key'] = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(random_bytes(16)), 4));
+    }
     $body = json_encode($decoded);
 }
 
