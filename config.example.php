@@ -6,9 +6,8 @@ return [
     'mistral_api_key' => 'YOUR_MISTRAL_API_KEY',
 
     // Your managed agent id (ag-...) or its name (e.g. 'animation-agent').
-    // The proxy rewrites the <segment> in any /v1/agents/<segment>/... or
-    // /v2/agents/<segment>/... path to this value, so the browser only ever
-    // uses the 'default' placeholder.
+    // The proxy rewrites the <segment> in any /v2/agents/<segment>/... path
+    // to this value, so the browser only ever uses the 'default' placeholder.
     'agent_id' => 'ag-...',
 
     // Upstream API base; the proxy only ever calls this host.
@@ -24,9 +23,6 @@ return [
 
     // Only request paths starting with one of these prefixes are forwarded.
     'allowed_prefixes' => [
-        '/v1/agents/',
-        '/v1/conversations/',
-        '/v1/workflows/',
         '/v2/agents/',
     ],
 ];

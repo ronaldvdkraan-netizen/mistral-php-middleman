@@ -3,8 +3,8 @@
 // from config.php and forwards the request to the Mistral API.
 //
 // Usage from the browser:
-//   proxy.php?endpoint=/v1/agents/<agent_id>/completions   (POST body forwarded as-is)
-//   proxy.php?endpoint=/v1/workflows/executions/<id>/stream&last_event_id=<n>  (SSE)
+//   proxy.php?endpoint=/v2/agents/default/sessions           (POST body forwarded as-is)
+//   proxy.php?endpoint=/v2/agents/default/sessions/<id>/events&after=<cursor>  (SSE)
 declare(strict_types=1);
 
 $configFile = __DIR__ . '/config.php';
@@ -52,14 +52,12 @@ if (!$allowed) {
     exit;
 }
 
-// Substitute the configured agent id into /v1/agents/<segment>/... and
-// /v2/agents/<segment>/... paths, so the real agent id only exists in config.php.
+// Substitute the configured agent id/name into /v2/agents/<segment>/... paths,
+// so the real agent handle only exists in config.php.
 if (!empty($config['agent_id'])) {
-    $endpoint = preg_replace_callback(
-        '#^/(v\d+)/agents/[^/]+#',
-        function ($m) use ($config) {
-            return '/' . $m[1] . '/agents/' . rawurlencode($config['agent_id']);
-        },
+    $endpoint = preg_replace(
+        '#^/v2/agents/[^/]+#',
+        '/v2/agents/' . rawurlencode($config['agent_id']),
         $endpoint
     );
 }

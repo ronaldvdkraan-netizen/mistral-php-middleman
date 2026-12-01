@@ -14,8 +14,7 @@ key and forwards everything (method, query, body, streaming) to
 | `config.php` | Real config with the API key (**gitignored, never commit**) |
 | `proxy.php` | Generic pass-through proxy with a path whitelist |
 | `.htaccess` | Root `/` serves an info/health response; clean paths like `/v2/agents/...` route into `proxy.php` (needs Apache with `mod_rewrite` and `AllowOverride`) |
-| `stream.php` | Compatibility wrapper: `stream.php?session=<execution_id>&last=<n>` |
-| `client.js` | Browser client: SSE streaming, conversation id tracking, localStorage |
+| `client.js` | Browser client for the v2 session API: SSE streaming, session id tracking, localStorage |
 
 ## Setup
 
@@ -24,7 +23,7 @@ key and forwards everything (method, query, body, streaming) to
    cp config.example.php config.php
    # edit config.php and set mistral_api_key, agent_id (and allowed_origin)
    ```
-2. Upload `proxy.php`, `stream.php`, `config.php`, `.htaccess` to your PHP
+2. Upload `proxy.php`, `config.php`, `.htaccess` to your PHP
    host (Apache with `mod_rewrite` enabled), and `client.js` to your JS app.
    With the `.htaccess`, both URL styles work: `proxy.php?endpoint=/v2/agents/default/sessions`
    and the clean path `/v2/agents/default/sessions`. Visiting `/` returns a
@@ -50,6 +49,11 @@ curl -X POST https://<middleman-host>/v2/agents/default/sessions \
 
 ## How the browser talks to the agent
 
+The managed agent speaks the v2 session API: start a session, send turns,
+follow the event stream. See [docs/js-integration.md](docs/js-integration.md)
+for plain-JS instructions (what to send to start, how to keep the session id
+to continue, how to show reasoning vs. the final message).
+
 ```html
 <script src="client.js"></script>
 <script>
@@ -57,46 +61,32 @@ curl -X POST https://<middleman-host>/v2/agents/default/sessions \
   // from the same origin as this page (the default is './proxy.php').
   Middleman.configure({ proxyBase: 'https://middleman.example.com' });
 
-  // The agent id lives in config.php on the server; no agentId needed here.
-  let conversationId = null;
+  // The agent id/name lives in config.php on the server; no agent id here.
+  const sessionId = await Middleman.startSession();
 
-  const { fullText, conversationId: id } = await Middleman.chat({
-    conversationId,              // pass the id from the previous turn to continue
-    messages: [{ role: 'user', content: 'Hello!' }],
-    onChunk: (delta) => console.log(delta) // streamed as it arrives
+  const { answer, reasoning, cursor } = await Middleman.sendMessage({
+    sessionId,
+    text: 'Hello!',
+    onChunk: (delta) => console.log(delta),        // reply, streamed live
+    onReasoning: (text) => console.log('thinking:', text),
+    onFinal: (text) => console.log('final:', text)
   });
-  conversationId = id;           // keep this for the next message
-  console.log(fullText);         // complete text, also stored in localStorage
+
+  // Next message in the same conversation:
+  // await Middleman.sendMessage({ sessionId, text: '...', after: cursor, ... });
+
+  // Read a stored session back: Middleman.getSession(sessionId)
 </script>
 ```
-
-Resuming a workflow execution stream works like the old `stream.php`:
-
-```js
-await Middleman.resumeExecution(executionId, lastEventId, onChunk);
-// or directly: fetch('stream.php?session=' + executionId + '&last=' + lastEventId)
-```
-
-Stored conversations can be read back with
-`Middleman.getConversation(id)` and `Middleman.listConversationIds()`.
-
-For the SDK-managed agent (`ag-...` id), the flow is session-based: start a
-session, send turns, follow the event stream. See
-[docs/js-integration.md](docs/js-integration.md) for plain-JS instructions
-(what to send to start, how to keep the session id to continue, how to show
-reasoning vs. the final message). The client exposes this as
-`Middleman.startSession()`, `Middleman.sendMessage()` and
-`Middleman.watchSession()`.
 
 ## Security notes
 
 - `config.php` is gitignored; only `config.example.php` is committed.
-- The agent id is also server-side: the browser calls
-  `/v1/agents/default/completions` and `proxy.php` rewrites `default` to the
+- The agent id/name is also server-side: the browser calls
+  `/v2/agents/default/...` and `proxy.php` rewrites `default` to the
   `agent_id` from `config.php`.
 - `proxy.php` only ever calls the `base_url` host from the config and only
-  forwards paths under `allowed_prefixes` (`/v1/agents/`,
-  `/v1/conversations/`, `/v1/workflows/` by default).
+  forwards paths under `allowed_prefixes` (`/v2/agents/` by default).
 - The client's `Authorization` header is never forwarded; the key is injected
   server-side.
 - Put the proxy behind HTTPS and restrict `allowed_origin` in production.
