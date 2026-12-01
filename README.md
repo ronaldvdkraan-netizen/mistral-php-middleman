@@ -21,7 +21,7 @@ key and forwards everything (method, query, body, streaming) to
 1. On the server, next to `proxy.php`:
    ```sh
    cp config.example.php config.php
-   # edit config.php and set mistral_api_key (and allowed_origin)
+   # edit config.php and set mistral_api_key, agent_id (and allowed_origin)
    ```
 2. Upload `proxy.php`, `stream.php`, `config.php` to your PHP host, and
    `client.js` to your JS app.
@@ -37,11 +37,10 @@ key and forwards everything (method, query, body, streaming) to
   // from the same origin as this page (the default is './proxy.php').
   Middleman.configure({ proxyBase: 'https://middleman.example.com' });
 
-  const agentId = 'ag-...'; // your managed agent id
+  // The agent id lives in config.php on the server; no agentId needed here.
   let conversationId = null;
 
   const { fullText, conversationId: id } = await Middleman.chat({
-    agentId,
     conversationId,              // pass the id from the previous turn to continue
     messages: [{ role: 'user', content: 'Hello!' }],
     onChunk: (delta) => console.log(delta) // streamed as it arrives
@@ -64,6 +63,9 @@ Stored conversations can be read back with
 ## Security notes
 
 - `config.php` is gitignored; only `config.example.php` is committed.
+- The agent id is also server-side: the browser calls
+  `/v1/agents/default/completions` and `proxy.php` rewrites `default` to the
+  `agent_id` from `config.php`.
 - `proxy.php` only ever calls the `base_url` host from the config and only
   forwards paths under `allowed_prefixes` (`/v1/agents/`,
   `/v1/conversations/`, `/v1/workflows/` by default).

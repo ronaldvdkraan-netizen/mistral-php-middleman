@@ -43,6 +43,16 @@ if (!$allowed) {
     exit;
 }
 
+// Substitute the configured agent id into /v1/agents/<segment>/... paths,
+// so the real agent id only exists in config.php.
+if (!empty($config['agent_id'])) {
+    $endpoint = preg_replace(
+        '#^/v1/agents/[^/]+#',
+        '/v1/agents/' . rawurlencode($config['agent_id']),
+        $endpoint
+    );
+}
+
 $query = $_GET;
 unset($query['endpoint']);
 $url = rtrim($config['base_url'], '/') . $endpoint . ($query ? '?' . http_build_query($query) : '');

@@ -5,6 +5,10 @@ return [
     // Mistral API key (https://console.mistral.ai/api-keys)
     'mistral_api_key' => 'YOUR_MISTRAL_API_KEY',
 
+    // Your managed agent id. The proxy rewrites any /v1/agents/<segment>/...
+    // path to this id, so the browser never needs to know it.
+    'agent_id' => 'ag-...',
+
     // Upstream API base; the proxy only ever calls this host.
     'base_url' => 'https://api.mistral.ai',
 

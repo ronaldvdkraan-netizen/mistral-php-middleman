@@ -130,8 +130,10 @@
     }
   }
 
-  // Sends a chat completion to a managed agent through the middleman.
-  // options: { agentId, messages, conversationId, onChunk, store (default true) }
+  // Sends a chat completion to the managed agent through the middleman.
+  // The agent id is configured server-side; the proxy rewrites the
+  // 'default' placeholder below to the real id from config.php.
+  // options: { messages, conversationId, onChunk, store (default true) }
   // Returns { fullText, conversationId, response }.
   async function chat(options) {
     var body = {
@@ -140,7 +142,7 @@
     };
     if (options.conversationId) body.conversation_id = options.conversationId;
 
-    var response = await fetch(proxyUrl('/v1/agents/' + encodeURIComponent(options.agentId) + '/completions'), {
+    var response = await fetch(proxyUrl('/v1/agents/default/completions'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
       body: JSON.stringify(body)
@@ -151,7 +153,7 @@
 
     var result = await readSseStream(response, options.onChunk);
     if (options.store !== false) {
-      storeConversation(result.conversationId, result.fullText, { agentId: options.agentId });
+      storeConversation(result.conversationId, result.fullText, null);
     }
     result.response = response;
     return result;
