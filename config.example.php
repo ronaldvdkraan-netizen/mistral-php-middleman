@@ -21,8 +21,10 @@ return [
     // (on-prem control plane); give its root without the /v2 suffix.
     'base_url' => 'https://api.mistral.ai',
 
-    // Origin allowed by CORS. Set this to your JS app's origin in production,
-    // e.g. 'https://chat.example.com' instead of '*'.
+    // Origin allowed by CORS, e.g. 'https://chat.example.com'. Set to null
+    // (or omit the key) to make the proxy emit NO CORS headers at all — use
+    // that when your web server / app framework already sends
+    // Access-Control-Allow-Origin itself, so the header is not duplicated.
     'allowed_origin' => '*',
 
     // Only request paths starting with one of these prefixes are forwarded.
