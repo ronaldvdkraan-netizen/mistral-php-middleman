@@ -30,13 +30,27 @@ key and forwards everything (method, query, body, streaming) to
    small JSON info/health response.
 3. In `config.php`, set `allowed_origin` to your JS app's origin instead of
    `'*'` before going to production.
-4. Pointing at a custom managed-agent endpoint (e.g. your
-   `https://your-middleman-host.example/v2/`): set
-   `'base_url' => 'https://your-middleman-host.example'` (root without
-   `/v2`) and `'agent_id' => 'your-agent-name'` (the name works as the agent
-   handle; the `ag-...` id also works). The browser then calls
-   `/v2/agents/default/sessions` and the proxy forwards to
-   `https://your-middleman-host.example/v2/agents/your-agent-name/sessions`.
+4. Which upstream to forward to: `base_url` must be the service that
+   implements the `/v2/agents/...` sessions API. For Mistral cloud managed
+   agents that is `https://api.mistral.ai` — the control plane is
+   `https://api.mistral.ai/v2/agents/...`. Set `'agent_id' => 'ag-...'` (or
+   the agent name, e.g. `'your-agent-name'`). The browser calls
+   `/v2/agents/default/sessions`; the proxy forwards to
+   `https://api.mistral.ai/v2/agents/<agent_id>/sessions`.
+   **Do not** set `base_url` to the host where the middleman itself runs
+   (e.g. your own `your-middleman-host.example`): that server only exposes
+   the middleman routes, so `/v2/agents/...` 404s there.
+
+## Troubleshooting
+
+- Upstream answers `404 {"detail":"Not Found"}` on `/v2/agents/...`: the
+  proxy reached the wrong host (`base_url` points at the middleman's own
+  server instead of `https://api.mistral.ai`), or `agent_id` is not a valid
+  agent id/name in that workspace. Fix `config.php`, not the client code.
+- 401/403 from upstream: the `mistral_api_key` in `config.php` is missing,
+  revoked, or its role cannot access the agent.
+- 400 `endpoint not allowed` from the proxy itself: the browser used a path
+  outside `allowed_prefixes` (`/v2/agents/`).
 
 ## Smoke test (run on the server that hosts the middleman; no API key needed
 in the curl command, the proxy adds it)

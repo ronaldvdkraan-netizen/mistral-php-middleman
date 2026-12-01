@@ -10,11 +10,14 @@ return [
     // to this value, so the browser only ever uses the 'default' placeholder.
     'agent_id' => 'ag-...',
 
-    // Upstream API base; the proxy only ever calls this host.
-    // Default Mistral API. For a custom managed-agent control plane, use its
-    // root without the /v2 suffix, e.g. 'https://your-middleman-host.example'
-    // (endpoints below are /v2/agents/..., so the full URL becomes
-    // https://your-middleman-host.example/v2/agents/...).
+    // Upstream API base; the proxy only ever calls this host. This must be
+    // the service that actually implements /v2/agents/... — for Mistral
+    // cloud managed agents that is 'https://api.mistral.ai' (the control
+    // plane is https://api.mistral.ai/v2/agents/...). Do NOT set this to the
+    // host where proxy.php itself is deployed (e.g. your own app server):
+    // that host only serves the middleman, and forwarding to it yields 404.
+    // Use a custom URL only if that host really serves the v2 agents API
+    // (on-prem control plane); give its root without the /v2 suffix.
     'base_url' => 'https://api.mistral.ai',
 
     // Origin allowed by CORS. Set this to your JS app's origin in production,
