@@ -38,8 +38,8 @@ key and forwards everything (method, query, body, streaming) to
    `/v2/agents/default/sessions`; the proxy forwards to
    `https://api.mistral.ai/v2/agents/<agent_id>/sessions`.
    **Do not** set `base_url` to the host where the middleman itself runs
-   (e.g. your own `agent-api.animatiestudiolim.nl`): that server only exposes
-   the middleman routes, so `/v2/agents/...` 404s there.
+   (your own app server): that host only exposes the middleman routes, so
+   `/v2/agents/...` 404s there.
 
 ## Troubleshooting
 
@@ -56,10 +56,18 @@ key and forwards everything (method, query, body, streaming) to
 in the curl command, the proxy adds it)
 
 ```sh
-curl https://<middleman-host>/                                   # info JSON
-curl -X POST https://<middleman-host>/v2/agents/default/sessions \
-     -H 'Content-Type: application/json' -d '{}'                # -> session id
+curl https://<middleman-host>[path]/                              # info JSON
+curl -X POST https://<middleman-host>[path]/v2/agents/default/sessions \
+     -H 'Content-Type: application/json' -d '{}'                 # -> session id
 ```
+
+`[path]` is the directory you uploaded the files to (empty if at the web
+root, e.g. `/managed` if uploaded there — a subdirectory is fine). The
+`.htaccess` rules are relative to that directory, so `/managed/v2/...` routes
+to `/managed/proxy.php`. `client.js` defaults to the relative `proxy.php`,
+which resolves against the page's URL — if your JS app is served from a
+different directory or origin, set it explicitly:
+`Middleman.configure({ proxyBase: '/managed' })` or a full URL.
 
 ## How the browser talks to the agent
 
