@@ -31,6 +31,22 @@ key and forwards everything (method, query, body, streaming) to
    small JSON info/health response.
 3. In `config.php`, set `allowed_origin` to your JS app's origin instead of
    `'*'` before going to production.
+4. Pointing at a custom managed-agent endpoint (e.g. your
+   `https://agent-api.animatiestudiolim.nl/v2/`): set
+   `'base_url' => 'https://agent-api.animatiestudiolim.nl'` (root without
+   `/v2`) and `'agent_id' => 'animation-agent'` (the name works as the agent
+   handle; the `ag-...` id also works). The browser then calls
+   `/v2/agents/default/sessions` and the proxy forwards to
+   `https://agent-api.animatiestudiolim.nl/v2/agents/animation-agent/sessions`.
+
+## Smoke test (run on the server that hosts the middleman; no API key needed
+in the curl command, the proxy adds it)
+
+```sh
+curl https://<middleman-host>/                                   # info JSON
+curl -X POST https://<middleman-host>/v2/agents/default/sessions \
+     -H 'Content-Type: application/json' -d '{}'                # -> session id
+```
 
 ## How the browser talks to the agent
 
