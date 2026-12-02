@@ -1,7 +1,11 @@
 # mistral-php-middleman
 
+> **Scope:** this proxy targets the **Agents SDK v2 session API only**
+> (`/v2/agents/sessions...` on the Mistral control plane). It does not cover
+> the legacy v1 Agents/Conversations API (`/v1/...`).
+
 A minimal PHP middleman between a browser-side JavaScript app and a Mistral
-managed agent. The Mistral API key lives only in a gitignored `config.php` on
+managed agent (Agents SDK, `agents deploy` / `agents serve`). The Mistral API key lives only in a gitignored `config.php` on
 the server; the browser sends plain requests to `proxy.php`, which injects the
 key and forwards everything (method, query, body, streaming) to
 `https://api.mistral.ai`.
