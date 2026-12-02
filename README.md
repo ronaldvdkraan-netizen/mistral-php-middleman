@@ -1,5 +1,9 @@
 # mistral-php-middleman
 
+> **Not affiliated with Mistral AI.** This is an independent, community-built
+> helper. It is not endorsed by, sponsored by, or affiliated with Mistral AI.
+> "Mistral" and "Agents SDK" are trademarks of their respective owner.
+
 > **Scope:** this proxy targets the **Agents SDK v2 session API only**
 > (`/v2/agents/sessions...` on the Mistral control plane). It does not cover
 > the legacy v1 Agents/Conversations API (`/v1/...`).
