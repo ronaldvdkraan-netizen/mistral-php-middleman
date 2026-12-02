@@ -21,7 +21,8 @@ key and forwards everything (method, query, body, streaming) to
 | `config.example.php` | Template for the server-side config (committed) |
 | `config.php` | Real config with the API key (**gitignored, never commit**) |
 | `proxy.php` | Generic pass-through proxy with a path whitelist |
-| `.htaccess` | Root `/` serves an info/health response; clean paths like `/v2/agents/...` route into `proxy.php` (needs Apache with `mod_rewrite` and `AllowOverride`) |
+| `.htaccess` | Apache: root `/` serves an info/health response; clean paths like `/v2/agents/...` route into `proxy.php` (needs `mod_rewrite` + `AllowOverride`) |
+| `nginx.conf.example` | The same routing for nginx (php-fpm), incl. SSE-friendly timeouts |
 | `client.js` | Browser client for the v2 session API: SSE streaming, session id tracking, localStorage |
 
 ## Setup
@@ -130,5 +131,6 @@ to continue, how to show reasoning vs. the final message).
 - The client's `Authorization` header is never forwarded; the key is injected
   server-side.
 - Put the proxy behind HTTPS and restrict `allowed_origin` in production.
-- `.htaccess` requires Apache with `AllowOverride` enabled; on nginx, translate
-  the two rewrite rules to `location` blocks.
+- `.htaccess` requires Apache with `AllowOverride` enabled; on nginx use
+  `nginx.conf.example` (php-fpm `location` blocks, `fastcgi_read_timeout`
+  raised for the SSE event stream).

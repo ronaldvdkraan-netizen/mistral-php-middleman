@@ -1,0 +1,42 @@
+# nginx equivalent of the bundled .htaccess (drop into a server/location
+# block, or include it). Assumes the files live under /managed/ — adjust
+# the root/alias prefix to where you uploaded them.
+
+server {
+    listen 443 ssl;
+    server_name your-middleman-host.example;
+
+    root /var/www/middleman;   # directory containing proxy.php, config.php, ...
+
+    # Root "/" (and "/managed/") -> proxy.php info/health response
+    location = /managed/ {
+        try_files /managed/proxy.php =404;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+    }
+
+    # Clean API paths: /managed/v2/... -> proxy.php?endpoint=/v2/...
+    location ~ ^/managed/(v2/.+)$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/managed/proxy.php;
+        fastcgi_param QUERY_STRING endpoint=/$1&$query_string;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+
+        # SSE: stream through unbuffered, keep the connection open
+        proxy_buffering off; # (php-fpm: also set output_buffering=Off in php.ini)
+        fastcgi_read_timeout 3600s;
+    }
+
+    # Direct proxy.php calls (query style) still work
+    location = /managed/proxy.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+        fastcgi_read_timeout 3600s;
+    }
+
+    # If you let nginx (not proxy.php) own CORS, e.g.:
+    # add_header Access-Control-Allow-Origin "https://your-js-app.example" always;
+    # and set 'allowed_origin' => null in config.php.
+}
